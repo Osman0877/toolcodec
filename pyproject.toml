@@ -1,0 +1,61 @@
+[build-system]
+requires = ["setuptools>=68.0"]
+build-backend = "setuptools.build_meta"
+
+[project]
+name = "toolcodec"
+version = "0.1.0"
+description = "Compile, lint, diff, lock, and profile AI tool & MCP schemas across OpenAI, Anthropic, Gemini, and MCP with zero runtime dependencies."
+readme = "README.md"
+license = "MIT"
+requires-python = ">=3.10"
+authors = [
+  { name = "Osman0877", email = "osmanghazi087@gmail.com" },
+]
+keywords = [
+  "mcp",
+  "model-context-protocol",
+  "json-schema",
+  "llm",
+  "openai",
+  "anthropic",
+  "gemini",
+  "ai-agents",
+  "linter",
+  "compiler",
+]
+classifiers = [
+  "Development Status :: 4 - Beta",
+  "Environment :: Console",
+  "Intended Audience :: Developers",
+  "Operating System :: OS Independent",
+  "Programming Language :: Python :: 3",
+  "Programming Language :: Python :: 3.10",
+  "Programming Language :: Python :: 3.11",
+  "Programming Language :: Python :: 3.12",
+  "Programming Language :: Python :: 3.13",
+  "Topic :: Software Development :: Quality Assurance",
+  "Topic :: Software Development :: Compilers",
+  "Topic :: Security",
+]
+dependencies = []
+
+[project.optional-dependencies]
+dev = [
+  "pytest>=8.0",
+]
+
+[project.scripts]
+toolcodec = "toolcodec.cli:main"
+
+[project.urls]
+Homepage = "https://github.com/Osman0877/toolcodec"
+Repository = "https://github.com/Osman0877/toolcodec"
+Issues = "https://github.com/Osman0877/toolcodec/issues"
+Changelog = "https://github.com/Osman0877/toolcodec/blob/main/CHANGELOG.md"
+
+[tool.setuptools.packages.find]
+where = ["src"]
+
+[tool.pytest.ini_options]
+testpaths = ["tests"]

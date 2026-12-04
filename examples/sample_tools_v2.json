@@ -1,0 +1,27 @@
+{
+  "tools": [
+    {
+      "name": "get_weather",
+      "description": "Fetch current weather conditions and humidity for a city.",
+      "inputSchema": {
+        "type": "object",
+        "properties": {
+          "city": {
+            "type": "string",
+            "description": "City name."
+          },
+          "units": {
+            "type": "string",
+            "enum": ["metric"],
+            "description": "Measurement system."
+          },
+          "country_code": {
+            "type": "string",
+            "description": "ISO 3166-1 alpha-2 country code."
+          }
+        },
+        "required": ["city", "country_code"]
+      }
+    }
+  ]
+}

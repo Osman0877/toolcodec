@@ -1,0 +1,23 @@
+{
+  "tools": [
+    {
+      "name": "get_weather",
+      "description": "Fetch current weather conditions for a city.",
+      "inputSchema": {
+        "type": "object",
+        "properties": {
+          "city": {
+            "type": "string",
+            "description": "City name."
+          },
+          "units": {
+            "type": "string",
+            "enum": ["metric", "imperial"],
+            "description": "Measurement system."
+          }
+        },
+        "required": ["city"]
+      }
+    }
+  ]
+}

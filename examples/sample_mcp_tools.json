@@ -1,0 +1,68 @@
+{
+  "tools": [
+    {
+      "name": "search_issues",
+      "title": "Search Repository Issues",
+      "description": "Search open or closed issues in a repository by query string and optional state filter.",
+      "annotations": {
+        "readOnlyHint": true,
+        "destructiveHint": false
+      },
+      "inputSchema": {
+        "type": "object",
+        "$defs": {
+          "IssueState": {
+            "type": "string",
+            "enum": ["open", "closed", "all"],
+            "description": "Issue lifecycle state filter."
+          }
+        },
+        "properties": {
+          "repo": {
+            "type": "string",
+            "description": "Owner and repository slug, e.g. octocat/hello-world."
+          },
+          "query": {
+            "type": "string",
+            "description": "Full-text search query."
+          },
+          "state": {
+            "$ref": "#/$defs/IssueState"
+          },
+          "limit": {
+            "type": "integer",
+            "description": "Maximum number of results to return.",
+            "default": 20
+          }
+        },
+        "required": ["repo", "query"],
+        "additionalProperties": false
+      }
+    },
+    {
+      "name": "create_release_note",
+      "title": "Create Release Note",
+      "description": "Generate a draft release note summary for a specific git tag.",
+      "annotations": {
+        "readOnlyHint": false,
+        "destructiveHint": false,
+        "idempotentHint": true
+      },
+      "inputSchema": {
+        "type": "object",
+        "properties": {
+          "tag": {
+            "type": "string",
+            "description": "Semantic version tag such as v1.2.0."
+          },
+          "include_contributors": {
+            "type": "boolean",
+            "description": "Include external contributor acknowledgments."
+          }
+        },
+        "required": ["tag"],
+        "additionalProperties": false
+      }
+    }
+  ]
+}

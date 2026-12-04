@@ -1,0 +1,29 @@
+name: Bug Report
+description: Report a bug in toolcodec CLI, compiler, linter, or MCP client
+title: "[Bug]: "
+labels: ["bug"]
+body:
+  - type: markdown
+    attributes:
+      value: Thanks for reporting a bug! Please include a minimal schema or command so we can reproduce it quickly.
+  - type: textarea
+    id: description
+    attributes:
+      label: What happened?
+      description: Clear description of the bug and expected behavior.
+    validations:
+      required: true
+  - type: textarea
+    id: reproduction
+    attributes:
+      label: Minimal reproduction (command + schema snippet)
+      render: bash
+    validations:
+      required: true
+  - type: input
+    id: environment
+    attributes:
+      label: Environment
+      placeholder: "Python 3.12, Windows 11 / Ubuntu 24.04, toolcodec 0.1.0"
+    validations:
+      required: true

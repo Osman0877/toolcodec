@@ -1,0 +1,70 @@
+name: CI
+
+on:
+  push:
+    branches: [main]
+  pull_request:
+    branches: [main]
+
+permissions:
+  contents: read
+
+jobs:
+  test:
+    name: Test (${{ matrix.os }}, Python ${{ matrix.python-version }})
+    runs-on: ${{ matrix.os }}
+    strategy:
+      fail-fast: false
+      matrix:
+        os: [ubuntu-latest, windows-latest, macos-latest]
+        python-version: ["3.10", "3.11", "3.12", "3.13"]
+
+    steps:
+      - name: Checkout repository
+        uses: actions/checkout@v4
+
+      - name: Set up Python ${{ matrix.python-version }}
+        uses: actions/setup-python@v5
+        with:
+          python-version: ${{ matrix.python-version }}
+
+      - name: Install package in editable mode
+        run: python -m pip install --no-cache-dir -e .
+
+      - name: Run test suite
+        run: python -W error -m unittest discover -s tests -v
+
+      - name: Verify CLI smoke checks
+        run: |
+          toolcodec --version
+          toolcodec compile examples/sample_mcp_tools.json --target openai-strict --quiet > compiled.json
+          toolcodec lint compiled.json --provider openai-strict --fail-on error
+          toolcodec profile examples/sample_mcp_tools.json
+          toolcodec inspect --cmd "python examples/sample_mcp_server.py"
+
+  package:
+    name: Verify sdist & wheel clean install
+    runs-on: ubuntu-latest
+    needs: test
+
+    steps:
+      - name: Checkout repository
+        uses: actions/checkout@v4
+
+      - name: Set up Python
+        uses: actions/setup-python@v5
+        with:
+          python-version: "3.12"
+
+      - name: Build distributions
+        run: |
+          python -m pip install --no-cache-dir build twine
+          python -m build
+          twine check dist/*
+
+      - name: Install built wheel in isolated venv and test CLI
+        run: |
+          python -m venv /tmp/clean-venv
+          /tmp/clean-venv/bin/pip install --no-cache-dir dist/*.whl
+          /tmp/clean-venv/bin/toolcodec --version
+          /tmp/clean-venv/bin/toolcodec lint examples/sample_mcp_tools.json --provider gemini --fail-on none

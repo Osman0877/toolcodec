@@ -1,0 +1,19 @@
+name: New Provider Rule or Adapter
+description: Suggest or contribute a rule for OpenAI, Anthropic, Gemini, MCP, Bedrock, etc.
+title: "[Rule]: "
+labels: ["enhancement", "help wanted"]
+body:
+  - type: input
+    id: provider
+    attributes:
+      label: Target Provider / Spec
+      placeholder: "e.g., Gemini, OpenAI Strict, AWS Bedrock, MCP"
+    validations:
+      required: true
+  - type: textarea
+    id: rule_details
+    attributes:
+      label: Schema constraint or security behavior
+      description: Describe the rule, sample failing input, and expected compiled or linted output.
+    validations:
+      required: true

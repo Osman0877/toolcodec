@@ -1,0 +1,35 @@
+name: "toolcodec"
+description: "Compile, lint, diff, lock, and profile AI tool & MCP schemas across OpenAI, Anthropic, Gemini, and MCP."
+author: "Osman0877"
+branding:
+  icon: "shield"
+  color: "blue"
+
+inputs:
+  command:
+    description: "toolcodec subcommand to run (lint, diff, profile, audit-config, lock)"
+    required: false
+    default: "lint"
+  args:
+    description: "Arguments passed to the toolcodec subcommand"
+    required: true
+  python-version:
+    description: "Python version to use"
+    required: false
+    default: "3.12"
+
+runs:
+  using: "composite"
+  steps:
+    - name: Set up Python
+      uses: actions/setup-python@v5
+      with:
+        python-version: ${{ inputs.python-version }}
+
+    - name: Install toolcodec
+      shell: bash
+      run: python -m pip install --no-cache-dir "${{ github.action_path }}"
+
+    - name: Run toolcodec
+      shell: bash
+      run: toolcodec ${{ inputs.command }} ${{ inputs.args }}
