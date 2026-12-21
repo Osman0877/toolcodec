@@ -8,7 +8,7 @@ import sys
 from pathlib import Path
 from typing import Sequence
 
-from .compiler import compile_tools
+from .compiler import compact_input_schema, compile_tools
 from .differ import diff_tools
 from .formatters import (
     format_diagnostics_json,
@@ -32,7 +32,7 @@ from .loaders import (
 from .lockfile import verify_lockfile, write_lockfile
 from .mcp_client import MCPClientError, inspect_stdio_mcp_server
 from .models import ChangeImpact, Diagnostic, Severity, TargetFormat, ToolDefinition
-from .profiler import profile_toolset
+from .profiler import estimate_text_tokens, profile_toolset
 
 __version__ = "0.1.0"
 
@@ -114,6 +114,15 @@ def _cmd_compile(args: argparse.Namespace) -> int:
         output_obj = result.tools
 
     rendered = json.dumps(output_obj, indent=2, ensure_ascii=False)
+    if args.compact:
+        if result.target in (TargetFormat.MCP, TargetFormat.CANONICAL):
+            for tool in result.tools:
+                tool["inputSchema"] = compact_input_schema(tool["inputSchema"], result.target)
+        compact = json.dumps(output_obj, separators=(",", ":"), ensure_ascii=False)
+        if not args.quiet:
+            saved = estimate_text_tokens(rendered) - estimate_text_tokens(compact)
+            print(f"Compact: {saved} estimated tokens saved", file=sys.stderr)
+        rendered = compact
     if args.output:
         Path(args.output).write_text(rendered + "\n", encoding="utf-8")
     else:
@@ -258,6 +267,10 @@ def build_parser() -> argparse.ArgumentParser:
     )
     p_comp.add_argument("-o", "--output", help="Write compiled JSON to file.")
     p_comp.add_argument("--wrapped", action="store_true", help="Wrap output in provider envelope.")
+    p_comp.add_argument(
+        "--compact", action="store_true",
+        help="Minify JSON and share repeated object properties in eligible input schemas.",
+    )
     p_comp.add_argument("--quiet", action="store_true", help="Suppress compiler diagnostics on stderr.")
     p_comp.add_argument("--strict-compile", action="store_true", help="Exit 1 on compilation errors.")
     p_comp.set_defaults(func=_cmd_compile)

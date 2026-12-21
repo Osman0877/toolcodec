@@ -3,10 +3,12 @@
 from __future__ import annotations
 
 import copy
+import json
 import re
 from typing import Any
 
 from .models import CompileResult, Diagnostic, Severity, TargetFormat, ToolDefinition
+from .profiler import estimate_json_tokens
 
 _VALID_NAME_RE = re.compile(r"^[a-zA-Z0-9_-]{1,64}$")
 
@@ -316,6 +318,60 @@ def _sanitize_tool_name(name: str, diagnostics: list[Diagnostic], provider: str)
         )
     )
     return sanitized
+
+
+def _has_schema_scope(node: Any) -> bool:
+    """Conservatively skip references, resource IDs and embedded dialects."""
+    if isinstance(node, list):
+        return any(_has_schema_scope(item) for item in node)
+    if isinstance(node, dict):
+        return any(
+            key.startswith("$") or key == "definitions" or _has_schema_scope(value)
+            for key, value in node.items()
+        )
+    return False
+
+
+def compact_input_schema(schema: dict[str, Any], target: TargetFormat) -> dict[str, Any]:
+    """Share identical object properties within one plain 2020-12 input schema."""
+    if target not in (TargetFormat.MCP, TargetFormat.CANONICAL):
+        return schema
+    # MCP defaults to 2020-12. Do not infer a dialect for other formats.
+    dialect = "https://json-schema.org/draft/2020-12/schema"
+    default = dialect if target == TargetFormat.MCP else None
+    if schema.get("$schema", default) != dialect:
+        return schema
+    props = schema.get("properties")
+    if not isinstance(props, dict) or _has_schema_scope(
+        {key: value for key, value in schema.items() if key != "$schema"}
+    ):
+        return schema
+
+    groups: dict[str, list[str]] = {}
+    for name, child in props.items():
+        if isinstance(child, dict) and child.get("type") == "object":
+            key = json.dumps(child, sort_keys=True, ensure_ascii=False, separators=(",", ":"))
+            groups.setdefault(key, []).append(name)
+
+    properties = dict(props)
+    definitions: dict[str, Any] = {}
+    for names in groups.values():
+        if len(names) < 2:
+            continue
+        definition = props[names[0]]
+        label = f"shared{len(definitions)}"
+        ref = {"$ref": f"#/$defs/{label}"}
+        saved = len(names) * (estimate_json_tokens(definition) - estimate_json_tokens(ref))
+        if saved <= estimate_json_tokens({label: definition}):
+            continue
+        definitions[label] = definition
+        for name in names:
+            properties[name] = dict(ref)
+
+    if not definitions:
+        return schema
+    candidate = {**schema, "properties": properties, "$defs": definitions}
+    return candidate if estimate_json_tokens(candidate) < estimate_json_tokens(schema) else schema
 
 
 def compile_tools(

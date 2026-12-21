@@ -9,8 +9,19 @@ toolcodec lint <source> [--mcp-cmd CMD] [--provider all] [--format text|json|mar
 ## `toolcodec compile`
 
 ```bash
-toolcodec compile <source> --target openai|openai-strict|anthropic|gemini|mcp|canonical [--wrapped] [-o OUTPUT] [--quiet] [--strict-compile]
+toolcodec compile <source> --target openai|openai-strict|anthropic|gemini|mcp|canonical [--wrapped] [--compact] [-o OUTPUT] [--quiet] [--strict-compile]
 ```
+
+Use `--compact` for single-line JSON. It preserves spaces inside strings and
+reports estimated token savings against the usual indented output on stderr.
+Add `--quiet` to suppress the report.
+
+For MCP inputs using the default JSON Schema dialect, or MCP and canonical
+inputs explicitly using draft 2020-12, repeated top-level object properties
+can share a local `$defs` entry when the profiler estimates a further saving.
+Each tool keeps its own definitions. Schemas with existing references,
+definitions or identifiers, other dialects and provider-specific outputs
+only lose formatting whitespace.
 
 ## `toolcodec diff`
 

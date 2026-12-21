@@ -9,6 +9,7 @@ from pathlib import Path
 from toolcodec.cli import main
 from toolcodec.formatters import format_diagnostics_sarif
 from toolcodec.models import Diagnostic, Severity
+from toolcodec.profiler import estimate_json_tokens, estimate_text_tokens
 
 EXAMPLES_DIR = Path(__file__).resolve().parent.parent / "examples"
 
@@ -29,6 +30,92 @@ class CLITests(unittest.TestCase):
         )
         self.assertEqual(sarif["version"], "2.1.0")
         self.assertEqual(sarif["runs"][0]["results"][0]["ruleId"], "TC101")
+
+    def test_compact_shares_repeated_object_properties_per_tool(self) -> None:
+        address = {
+            "type": "object",
+            "properties": {"city": {"type": "string"}, "zip": {"type": "integer"}},
+            "required": ["city"],
+            "additionalProperties": False,
+        }
+        schema = {
+            "type": "object",
+            "properties": {"home": address, "work": dict(reversed(list(address.items())))},
+            "required": ["home"],
+        }
+        tools = [{"name": name, "inputSchema": schema} for name in ("one", "two")]
+        with tempfile.TemporaryDirectory() as tmp:
+            path = Path(tmp) / "tools.json"
+            path.write_text(json.dumps({"tools": tools}), encoding="utf-8")
+            args = ["compile", str(path), "--target", "mcp", "--wrapped"]
+            pretty, compact, diagnostics = io.StringIO(), io.StringIO(), io.StringIO()
+            with redirect_stdout(pretty):
+                self.assertEqual(main(args), 0)
+            with redirect_stdout(compact), redirect_stderr(diagnostics):
+                self.assertEqual(main([*args, "--compact"]), 0)
+
+        baseline = json.loads(pretty.getvalue())
+        result = json.loads(compact.getvalue())
+        self.assertEqual(len(result["tools"]), 2)
+        self.assertNotIn("$defs", baseline["tools"][0]["inputSchema"])
+        self.assertLess(estimate_json_tokens(result), estimate_json_tokens(baseline))
+        saved = estimate_text_tokens(pretty.getvalue()) - estimate_text_tokens(compact.getvalue())
+        self.assertIn(f"{saved} estimated tokens saved", diagnostics.getvalue())
+        for tool in result["tools"]:
+            packed = tool["inputSchema"]
+            defs = packed.pop("$defs")
+            self.assertEqual(len(defs), 1)
+            for key in ("home", "work"):
+                ref = packed["properties"][key]
+                self.assertEqual(ref, {"$ref": f"#/$defs/{next(iter(defs))}"})
+                packed["properties"][key] = next(iter(defs.values()))
+        self.assertEqual(result, baseline)
+
+    def test_compact_preserves_existing_refs_and_provider_output(self) -> None:
+        sample = EXAMPLES_DIR / "sample_mcp_tools.json"
+        with tempfile.TemporaryDirectory() as tmp:
+            output = Path(tmp) / "compiled.json"
+            for target in ("openai", "openai-strict", "anthropic", "gemini", "mcp", "canonical"):
+                with self.subTest(target=target):
+                    args = ["compile", str(sample), "--target", target, "--wrapped", "--quiet"]
+                    baseline, messages = io.StringIO(), io.StringIO()
+                    with redirect_stdout(baseline):
+                        self.assertEqual(main(args), 0)
+                    with redirect_stderr(messages):
+                        self.assertEqual(main([*args, "--compact", "-o", str(output)]), 0)
+                    self.assertEqual(messages.getvalue(), "")
+                    content = output.read_text(encoding="utf-8")
+                    self.assertEqual(json.loads(content), json.loads(baseline.getvalue()))
+                    self.assertEqual(len(content.splitlines()), 1)
+
+    def test_compact_respects_schema_dialect_scope_and_size(self) -> None:
+        dialect = "https://json-schema.org/draft/2020-12/schema"
+        child = {"type": "object", "description": "keep  both spaces " * 5}
+        props = {"left": child, "right": child}
+        schema = {"type": "object", "properties": props}
+        unchanged = [
+            {**schema, "$schema": "http://json-schema.org/draft-07/schema#"},
+            {**schema, "$id": "https://example.com/tool"},
+            {**schema, "$defs": {"shared0": False}},
+            {**schema, "allOf": [{"$ref": "#/properties/left"}]},
+            {**schema, "anyOf": [{"$anchor": "existing"}]},
+            {**schema, "properties": dict.fromkeys(props, {"type": "object"})},
+        ]
+        with tempfile.TemporaryDirectory() as tmp:
+            path = Path(tmp) / "tools.json"
+            for target in ("mcp", "canonical"):
+                schemas = [*unchanged, schema, {**schema, "$schema": dialect}]
+                tools = [{"name": f"t{i}", "inputSchema": s} for i, s in enumerate(schemas)]
+                path.write_text(json.dumps({"tools": tools}), encoding="utf-8")
+                out = io.StringIO()
+                with redirect_stdout(out):
+                    args = ["compile", str(path), "--target", target, "--compact", "--quiet"]
+                    self.assertEqual(main(args), 0)
+                packed = [tool["inputSchema"] for tool in json.loads(out.getvalue())]
+                self.assertEqual(packed[:-2], unchanged)
+                if target == "canonical":
+                    self.assertEqual(packed[-2], schema)
+                self.assertEqual(packed[-1]["$defs"]["shared0"], child)
 
     def test_cli_compile_and_lint_and_diff(self) -> None:
         sample = EXAMPLES_DIR / "sample_mcp_tools.json"
