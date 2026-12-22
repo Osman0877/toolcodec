@@ -28,6 +28,7 @@ class TargetFormat(str, Enum):
     OPENAI_STRICT = "openai-strict"
     ANTHROPIC = "anthropic"
     GEMINI = "gemini"
+    BEDROCK = "bedrock"
 
 
 class ChangeImpact(str, Enum):

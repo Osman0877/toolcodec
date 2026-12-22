@@ -1,7 +1,7 @@
 import unittest
 
 from toolcodec.compiler import compile_tools
-from toolcodec.models import ToolDefinition
+from toolcodec.models import TargetFormat, ToolDefinition
 
 
 class CompilerTests(unittest.TestCase):
@@ -53,6 +53,46 @@ class CompilerTests(unittest.TestCase):
         self.assertIn("input_schema", anth)
         mcp = compile_tools([self.sample], "mcp").tools[0]
         self.assertIn("inputSchema", mcp)
+
+    def test_compile_bedrock_preserves_json_schema(self) -> None:
+        result = compile_tools([self.sample], TargetFormat.BEDROCK)
+        self.assertEqual(result.diagnostics, [])
+        spec = result.tools[0]["toolSpec"]
+        self.assertEqual(spec, {
+            "name": self.sample.name,
+            "description": self.sample.description,
+            "inputSchema": {"json": self.sample.input_schema},
+        })
+        spec["inputSchema"]["json"]["required"].append("state")
+        self.assertEqual(self.sample.input_schema["required"], ["query"])
+
+    def test_bedrock_names_and_optional_description(self) -> None:
+        valid = "Find_2-" + "x" * 57
+        for name, expected in (
+            (valid, valid),
+            (valid + "y", valid),
+            ("get.item/v1", "get_item_v1"),
+            ("status\n", "status_"),
+            ("", "unnamed_tool"),
+        ):
+            with self.subTest(name=name):
+                result = compile_tools([ToolDefinition(name=name)], "bedrock")
+                spec = result.tools[0]["toolSpec"]
+                self.assertEqual(spec["name"], expected)
+                self.assertNotIn("description", spec)
+                self.assertFalse(result.has_errors)
+                self.assertEqual(
+                    [d.rule_id for d in result.diagnostics],
+                    [] if name == expected else ["TC405"],
+                )
+
+    def test_bedrock_skips_non_object_without_coercion(self) -> None:
+        invalid = ToolDefinition(name="items", input_schema={"type": "array"})
+        result = compile_tools([invalid, self.sample], "bedrock")
+        self.assertTrue(result.has_errors)
+        self.assertEqual(result.diagnostics[0].rule_id, "TC406")
+        self.assertEqual(result.diagnostics[0].tool_name, "items")
+        self.assertEqual([t["toolSpec"]["name"] for t in result.tools], [self.sample.name])
 
     def test_sanitizes_invalid_tool_name(self) -> None:
         bad = ToolDefinition(

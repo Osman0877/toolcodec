@@ -5,6 +5,7 @@ import tempfile
 import unittest
 from contextlib import redirect_stderr, redirect_stdout
 from pathlib import Path
+from unittest.mock import patch
 
 from toolcodec.cli import main
 from toolcodec.formatters import format_diagnostics_sarif
@@ -49,6 +50,30 @@ class CLITests(unittest.TestCase):
         self.assertEqual(rc_diff, 1)
         diff_json = json.loads(diff_buf.getvalue())
         self.assertGreater(diff_json["summary"]["breaking"], 0)
+
+    def test_cli_compile_bedrock(self) -> None:
+        sample = EXAMPLES_DIR / "sample_mcp_tools.json"
+        args = ["compile", str(sample), "--target", "bedrock"]
+        buf = io.StringIO()
+        with redirect_stdout(buf):
+            self.assertEqual(main(args), 0)
+        tools = json.loads(buf.getvalue())
+        self.assertEqual(
+            [t["toolSpec"]["name"] for t in tools], ["search_issues", "create_release_note"]
+        )
+        wrapped = io.StringIO()
+        with redirect_stdout(wrapped):
+            self.assertEqual(main([*args, "--wrapped"]), 0)
+        self.assertEqual(json.loads(wrapped.getvalue()), {"toolConfig": {"tools": tools}})
+
+    def test_cli_bedrock_strict_compile(self) -> None:
+        source = '{"name": "items", "inputSchema": {"type": "array"}}'
+        buf, err = io.StringIO(), io.StringIO()
+        with patch("sys.stdin", io.StringIO(source)), redirect_stdout(buf), redirect_stderr(err):
+            rc = main(["compile", "-", "--target", "bedrock", "--strict-compile"])
+        self.assertEqual(rc, 1)
+        self.assertEqual(json.loads(buf.getvalue()), [])
+        self.assertIn("TC406", err.getvalue())
 
     def test_cli_profile_budget_failure(self) -> None:
         sample = EXAMPLES_DIR / "sample_mcp_tools.json"

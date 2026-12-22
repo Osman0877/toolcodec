@@ -1,4 +1,4 @@
-"""Cross-provider tool schema compiler (OpenAI, Anthropic, Gemini, MCP)."""
+"""Cross-provider tool schema compiler (OpenAI, Anthropic, Gemini, Bedrock, MCP)."""
 
 from __future__ import annotations
 
@@ -302,7 +302,7 @@ def _transform_anthropic(
 
 
 def _sanitize_tool_name(name: str, diagnostics: list[Diagnostic], provider: str) -> str:
-    if _VALID_NAME_RE.match(name):
+    if _VALID_NAME_RE.fullmatch(name):
         return name
     sanitized = re.sub(r"[^a-zA-Z0-9_-]", "_", name)[:64] or "unnamed_tool"
     diagnostics.append(
@@ -394,6 +394,23 @@ def compile_tools(
                     "input_schema": anthropic_schema,
                 }
             )
+        elif target_enum == TargetFormat.BEDROCK:
+            if schema["type"] != "object":
+                diagnostics.append(
+                    Diagnostic(
+                        rule_id="TC406",
+                        severity=Severity.ERROR,
+                        message="Bedrock requires an object input schema; skipped this tool.",
+                        tool_name=tool.name,
+                        path="$.inputSchema.type",
+                        provider=target_enum.value,
+                    )
+                )
+                continue
+            spec: dict[str, Any] = {"name": safe_name, "inputSchema": {"json": schema}}
+            if tool.description:
+                spec["description"] = tool.description
+            compiled.append({"toolSpec": spec})
         elif target_enum == TargetFormat.GEMINI:
             resolved = _resolve_local_refs(
                 schema, defs, frozenset(), diagnostics, tool.name, "$.inputSchema"
