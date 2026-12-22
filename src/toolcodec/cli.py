@@ -106,6 +106,8 @@ def _cmd_compile(args: argparse.Namespace) -> int:
     if args.wrapped:
         if result.target == TargetFormat.GEMINI:
             output_obj: object = [{"functionDeclarations": result.tools}]
+        elif result.target == TargetFormat.BEDROCK:
+            output_obj = {"toolConfig": {"tools": result.tools}}
         elif result.target in (TargetFormat.MCP, TargetFormat.CANONICAL):
             output_obj = {"tools": result.tools}
         else:
@@ -254,7 +256,7 @@ def build_parser() -> argparse.ArgumentParser:
     p_comp.add_argument(
         "--target",
         required=True,
-        choices=("canonical", "mcp", "openai", "openai-strict", "anthropic", "gemini"),
+        choices=tuple(target.value for target in TargetFormat),
     )
     p_comp.add_argument("-o", "--output", help="Write compiled JSON to file.")
     p_comp.add_argument("--wrapped", action="store_true", help="Wrap output in provider envelope.")
