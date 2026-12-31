@@ -50,6 +50,16 @@ class CLITests(unittest.TestCase):
         diff_json = json.loads(diff_buf.getvalue())
         self.assertGreater(diff_json["summary"]["breaking"], 0)
 
+    def test_cli_compile_wrapped_gemini_file(self) -> None:
+        sample = EXAMPLES_DIR / "sample_mcp_tools.json"
+        with tempfile.TemporaryDirectory() as tmpdir:
+            output = Path(tmpdir) / "gemini-tools.json"
+            rc = main(["compile", str(sample), "--target", "gemini", "--wrapped", "--output", str(output)])
+            self.assertEqual(rc, 0)
+            envelope, = json.loads(output.read_text(encoding="utf-8"))
+        names = {tool["name"] for tool in envelope["functionDeclarations"]}
+        self.assertEqual(names, {"search_issues", "create_release_note"})
+
     def test_cli_profile_budget_failure(self) -> None:
         sample = EXAMPLES_DIR / "sample_mcp_tools.json"
         buf = io.StringIO()
