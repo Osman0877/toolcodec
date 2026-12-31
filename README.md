@@ -130,6 +130,7 @@ profile = profile_toolset(tools)
 
 - [Architecture Overview](docs/architecture.md)
 - [Provider Compatibility & Security Rules](docs/provider-rules.md)
+- [Tool schema cookbook](docs/cookbook.md)
 - [CLI Reference](docs/cli-reference.md)
 - [Roadmap](ROADMAP.md)
 - [Contributing Guide](CONTRIBUTING.md)
